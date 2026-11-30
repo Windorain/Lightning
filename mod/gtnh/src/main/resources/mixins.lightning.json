@@ -15,6 +15,7 @@
     "MixinWorldRendererCompileWindow",
     "MixinTesrDispatcherWindow",
     "MixinModelRendererCapture",
+    "MixinWavefrontObjectCapture",
     "MixinTextureManagerBindCapture",
     "MixinResourceManagerReload",
     "MixinEntityRendererProjection",
