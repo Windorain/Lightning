@@ -159,6 +159,21 @@ public final class MeshCaptureService {
     }
 
     /**
+     * 与 {@link #finalizeStructureJson(JsonObject)} 相同，但在调用方提供的<b>隔离世界</b>里渲染（见
+     * {@link CaptureWorldScope}）。供在内存里搭好结构的调用方使用：先用同一个世界做扫描
+     * （{@code StructureScan.scanToStructureJson}），再把中间态与该世界一起交给本方法烘焙。
+     *
+     * <p>
+     * 必须在客户端渲染线程调用，且客户端已进入某个世界（TESR 分派器与提示文本仍需要玩家与渲染资源）。
+     *
+     * @param root         {@code geometryPhase=scan} 的单结构或 World 文档，就地烘焙
+     * @param captureWorld 中间态 {@code worldGrid} 坐标所指的世界
+     */
+    public static void finalizeStructureJson(JsonObject root, World captureWorld) throws Exception {
+        CaptureWorldScope.runIsolated(captureWorld, () -> finalizeStructureJson(root));
+    }
+
+    /**
      * 就地修改 root：单文件 {@code geometryPhase=scan} 或 World 文档内每一帧的 {@code structure} 均执行烘焙。
      */
     public static void finalizeStructureJson(JsonObject root) throws Exception {
@@ -488,10 +503,11 @@ public final class MeshCaptureService {
         structure.remove("capture");
         structure.remove("schemaVersion");
 
-        World world = Minecraft.getMinecraft().theWorld;
+        World world = CaptureWorldScope.current();
         if (world == null) {
             throw new IllegalStateException("finalize requires Minecraft.theWorld (client).");
         }
+        final boolean isolatedWorld = CaptureWorldScope.isIsolated();
 
         JsonArray cellTypesJson = structure.getAsJsonArray("cellTypes");
         JsonArray gridArr = structure.getAsJsonArray("cellGrid");
@@ -509,7 +525,10 @@ public final class MeshCaptureService {
             ? PartExportIntegrator.newStructureSink(frameIndex, sizeZ, sizeRow, sizeCol)
             : null;
 
-        validateWorldGridChunks(world, cellGrid, worldCoords);
+        // 隔离世界没有区块：坐标内容由调用方的世界直接回答
+        if (!isolatedWorld) {
+            validateWorldGridChunks(world, cellGrid, worldCoords);
+        }
 
         RenderBlocks rb = new RenderBlocks(world);
         rb.renderAllFaces = true;
@@ -696,7 +715,8 @@ public final class MeshCaptureService {
                     TileEntity teForCapture = world.getTileEntity(wx, wy, wz);
                     boolean teIsMultipart = false;
                     TileEntity teForRender = teForCapture;
-                    if (vs.tileNbt != null && !vs.tileNbt.hasNoTags()) {
+                    // 隔离世界的 TE 本就可丢弃，直接使用（保留调用方做过的渲染前准备），不另造副本
+                    if (!isolatedWorld && vs.tileNbt != null && !vs.tileNbt.hasNoTags()) {
                         // 以下两步均为只读：判定/诊断只读活动 TE 的类，不写任何字段
                         if (teForCapture != null) {
                             teIsMultipart = MultipartNbtStateUtil.isTileMultipart(teForCapture);
