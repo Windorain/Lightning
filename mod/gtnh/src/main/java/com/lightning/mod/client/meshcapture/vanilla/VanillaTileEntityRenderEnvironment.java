@@ -8,6 +8,8 @@ import net.minecraft.world.World;
 
 import org.lwjgl.opengl.GL11;
 
+import com.lightning.mod.client.meshcapture.CaptureWorldScope;
+
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 
@@ -24,7 +26,7 @@ public final class VanillaTileEntityRenderEnvironment {
     public static void cacheActiveRenderInfo(float partialTicks) {
         Minecraft mc = Minecraft.getMinecraft();
         TileEntityRendererDispatcher.instance.cacheActiveRenderInfo(
-            mc.theWorld,
+            CaptureWorldScope.current(),
             mc.getTextureManager(),
             mc.fontRenderer,
             mc.renderViewEntity,
