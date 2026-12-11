@@ -140,7 +140,10 @@ public final class TextureBlobEmbedder {
             return getPlaceholderPngBytes();
         }
 
-        byte[] fromDisk = tryLoadPngForNormalizedLocator(rm, locator);
+        // 原版方块（水、岩浆、火焰）的图集名不带命名空间，规范化会原样返回，探测不到磁盘上的竖条动画，
+        // 只能退回图集的第一帧；补上默认域后才能读到完整的动画条。
+        String diskLocator = locator.indexOf(':') < 0 ? ExportTextureLocator.iconNameToLocator(locator) : locator;
+        byte[] fromDisk = tryLoadPngForNormalizedLocator(rm, diskLocator);
         if (fromDisk != null) {
             byte[] column = cropHorizontalStripColumnIfAny(fromDisk, locator, standalone, spriteAtlas, null);
             return column != null ? column : fromDisk;
@@ -167,6 +170,23 @@ public final class TextureBlobEmbedder {
                 int h = spr.getIconHeight();
                 if (w > 0 && h > 0) {
                     try {
+                        // 动画材质没有磁盘文件时（例如 CTM 生成的图块），把每一帧叠成竖条，动画才不会丢。
+                        int frames = spr.getFrameCount();
+                        if (frames > 1) {
+                            int[] strip = new int[w * h * frames];
+                            boolean complete = true;
+                            for (int frame = 0; frame < frames && complete; frame++) {
+                                int[][] data = spr.getFrameTextureData(frame);
+                                if (data != null && data.length > 0 && data[0] != null && data[0].length == w * h) {
+                                    System.arraycopy(data[0], 0, strip, frame * w * h, w * h);
+                                } else {
+                                    complete = false;
+                                }
+                            }
+                            if (complete) {
+                                return rgbaArrayToPng(strip, w, h * frames);
+                            }
+                        }
                         int[][] fd = spr.getFrameTextureData(0);
                         if (fd != null && fd.length > 0 && fd[0] != null && fd[0].length == w * h) {
                             return rgbaArrayToPng(fd[0], w, h);
