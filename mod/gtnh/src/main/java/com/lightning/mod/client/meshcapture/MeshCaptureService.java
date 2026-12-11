@@ -546,7 +546,13 @@ public final class MeshCaptureService {
                 if (b != null && b != Blocks.air) {
                     ItemStack stack = new ItemStack(b, 1, vs.meta);
                     if (vs.tileNbt != null && !vs.tileNbt.hasNoTags()) {
-                        stack.setTagCompound((NBTTagCompound) vs.tileNbt.copy());
+                        NBTTagCompound forTooltip = (NBTTagCompound) vs.tileNbt.copy();
+                        // GregTech 机器的方块实体 NBT 总会写 mColor（0 = 未染色），而物品 NBT 只在大于 0 时才写；
+                        // 原样当物品 NBT 会让提示多出一行“颜色（INVALID COLOR）”，游戏里的物品没有这一行。
+                        if (forTooltip.hasKey("mColor") && forTooltip.getByte("mColor") <= 0) {
+                            forTooltip.removeTag("mColor");
+                        }
+                        stack.setTagCompound(forTooltip);
                     }
                     List<String> lines = stack.getTooltip(
                         Minecraft.getMinecraft().thePlayer,
